@@ -63,7 +63,7 @@ def check(what, ok, seen=''):
 def buzz(w, flash, clock, minute, kind, label):
     """Boot a minute early and wait for the real alarm to bring up the real alert."""
     r = Run(w, clock, flash); m = r.until(r'TIDE buzz (\w+) (\d+) id (\d+)', 100)
-    check(f'{label}: the watch buzzes at {minute}', m and m[1] == kind and int(m[2]) == minute and int(m[3]) > 0, m and m[0]); time.sleep(1.5); r.snap(label)
+    check(f'{label}: the watch buzzes at {minute}', m and m[1] == kind and int(m[2]) == minute and int(m[3]) > 0, m and m[0]); time.sleep(3.5); r.snap(label)
     return r
 
 
@@ -85,10 +85,9 @@ def first(w, worn=True):
 
 def answered(w, fresh):
     r = buzz(w, fresh, '05:49', 350, 'drink', 'first buzz')
-    for y in (238, 300, 360, 420):  # the watch decides where its alert buttons sit
+    for y in (296, 330):  # the watch decides where its alert buttons sit
         r.w.tap(233, y)
         if r.until(r'TIDE did drank', 3): break
-        r.snap(f'tapped the alert at {y}')
     time.sleep(1.5); r.snap('after Drank'); check('Drank on the alert opens the app and saves', 'TIDE did drank' in r.new() and 'NOT SAVED' not in r.new(), r.screen())
     check('and it closes itself', r.until(r'TIDE closes itself', 8)); time.sleep(1); r.snap('closed again')
     return r.save('drank') if 'TIDE did drank' in r.new() else None
@@ -97,10 +96,15 @@ def answered(w, fresh):
 def tapped(w, fresh):
     """The same tap inside the app, in case the alert's buttons can't be reached."""
     r = Run(w, '05:53', fresh); r.open(); r.w.tap(233, 409); check('Drank inside the app saves', r.until(r'TIDE did drank', 4)); time.sleep(1.4); r.snap('Drank inside the app')
-    return r.save('tapped')
+    f = r.save('tapped')
+    r = Run(w, '05:55', fresh); r.open(); r.w.tap(233, 409); r.until(r'TIDE did drank', 4); time.sleep(1); r.w.tap(233, 409); check('Undo takes a wrong tap back', r.until(r'TIDE undone', 4)); time.sleep(1.4); r.snap('undone'); check('and the tide is out again', r.screen().startswith('Drink|'), r.screen()); r.w.off()
+    return f
 
 
 def ignored(w, fresh): r = buzz(w, fresh, '06:04', 365, 'again', 'second buzz, first ignored'); r.w.off()
+def alert_pause(w, fresh):
+    r = buzz(w, fresh, '05:49', 350, 'drink', 'buzz to pause'); r.w.tap(233, 400); check('Pause 1 h on the alert works', r.until(r'TIDE did pause', 5)); time.sleep(1.5); r.snap('paused from the alert'); check('and shows on the tide', r.screen().startswith('Paused|'), r.screen())
+    quiet(w, r.save('alert-paused'), '06:04', 'no repeat while paused')
 def let_go(w, fresh): quiet(w, fresh, '06:09', 'after the second buzz')
 def no_repeat(w, d): quiet(w, d, '06:04', 'no repeat once you drank')
 def moved(w, d): r = buzz(w, d, '07:09', 430, 'drink', 'next buzz moved to 7:10'); r.w.off()
@@ -112,7 +116,7 @@ def second_page(r):
     r.open(); r.w.tap(112, 402); ok = r.until(r'TIDE rows', 6); time.sleep(.6); return ok
 def paused(w, d):
     r = Run(w, '06:40', d); check('the second page opens', second_page(r)); r.snap('second page'); r.w.tap(233, 218); check('Pause works', r.until(r'TIDE did pause', 4)); time.sleep(.5); r.snap('paused')
-    f = r.save('paused'); quiet(w, f, '07:09', 'paused through 7:10'); r = buzz(w, f, '07:39', 460, 'drink', 'buzz when the pause ends'); r.w.off()
+    f = r.save('paused'); quiet(w, f, '07:09', 'paused through 7:10'); r = buzz(w, f, '07:44', 465, 'drink', 'buzz at the first check after the pause')  # paused some seconds past 6:40, so 7:40 is still inside the hour; r.w.off()
 def fasting(w, d):
     r = Run(w, '06:40', d); second_page(r); r.w.tap(233, 306); check('Fasting works', r.until(r'TIDE did fast', 4)); time.sleep(.5); r.snap('fasting on')
     f = r.save('fasting'); quiet(w, f, '12:04', 'fasting at noon'); r = Run(w, '17:30', f); r.open(); r.snap('fasting 5:30 PM'); check('the fasting screen', 'quiet until sunset' in r.screen(), r.screen()); r.w.off()
@@ -132,7 +136,7 @@ try:
     fresh = on(first)
     if fresh:
         with ThreadPoolExecutor(4) as pool:
-            runs = [pool.submit(on, f, fresh) for f in (ignored, let_go)] + [pool.submit(on, first, False)]
+            runs = [pool.submit(on, f, fresh) for f in (ignored, let_go, alert_pause)] + [pool.submit(on, first, False)]
             a1, a2 = pool.submit(on, answered, fresh), pool.submit(on, tapped, fresh); drank = a1.result() or a2.result()
             if drank: runs += [pool.submit(on, f, drank) for f in (moved, paused, fasting, trained, no_repeat, night)]
             for r in runs: r.result()
