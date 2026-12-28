@@ -6,13 +6,14 @@
 The watch's clock can only be set at boot, so a story is a chain of boots: each starts from the memory the one before
 saved. That also proves what survives a restart. Pictures and a summary go to --out.
 """
-import argparse, base64, io, json, os, pathlib, re, shutil, sys, time
+import argparse, base64, io, json, os, pathlib, queue, re, shutil, sys, time
+from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 APP, REPO = HERE.parent, HERE.parent.parent
 sys.path.insert(0, str(REPO / 'test'))
 from watch import EMU, Watch, sheet, state
 
-a = argparse.ArgumentParser(); a.add_argument('--out', default='/tmp/tide-test'); a.add_argument('--only', default=''); o = a.parse_args()
+a = argparse.ArgumentParser(); a.add_argument('--out', default='/tmp/tide-test'); o = a.parse_args()
 out = pathlib.Path(o.out); out.mkdir(parents=True, exist_ok=True)
 shots, results = [], []
 
@@ -69,47 +70,78 @@ def quiet(w, flash, clock, label):
     r = Run(w, clock, flash); m = r.until(r'TIDE (quiet|buzz)[^\r\n]*', 100); check(f'{label}: the check runs and stays quiet', m and m[1] == 'quiet', m and m[0]); r.snap(label); r.w.off()
 
 
-def story(w):
+def first(w):
+    """Install, open once, and keep the watch's memory from before and after the first tap."""
     variant(); w.boot('05:31', EMU / 'fw/norflash.bin'); w.wait_up(); w.emu('install', 'tide'); time.sleep(3); w.off()
     base = pathlib.Path('/tmp/tide-new.flash'); shutil.copyfile(w.dir / 'flash.bin', base)
     r = Run(w, '05:32', base); ok = r.open(); check('the app opens', ok, r.screen()); r.snap('opened 5:32')
-    if not ok: return
-    check('it sets one repeating check', re.search(r'TIDE alarm [1-9]', r.new()), r.screen()); fresh = r.save('fresh')
-    r = buzz(w, fresh, '05:49', 350, 'drink', 'first buzz'); r.w.off()
-    r = buzz(w, fresh, '06:04', 365, 'again', 'second buzz, first ignored'); r.w.off()
-    quiet(w, fresh, '06:09', 'after the second buzz')
-    r = buzz(w, fresh, '05:49', 350, 'drink', 'buzz to answer')
+    check('it sets one repeating check', re.search(r'TIDE alarm [1-9]', r.new()))
+    return r.save('fresh') if ok else None
+
+
+def answered(w, fresh):
+    r = buzz(w, fresh, '05:49', 350, 'drink', 'first buzz')
     for y in (238, 300, 360, 420):  # the watch decides where its alert buttons sit
         r.w.tap(233, y)
         if r.until(r'TIDE did drank', 3): break
+        r.snap(f'tapped the alert at {y}')
     time.sleep(1.5); r.snap('after Drank'); check('Drank on the alert opens the app and saves', 'TIDE did drank' in r.new() and 'NOT SAVED' not in r.new(), r.screen())
-    check('and it closes itself', r.until(r'TIDE closes itself', 8)); time.sleep(1); r.snap('closed again'); drank = r.save('drank')
-    quiet(w, drank, '06:04', 'no repeat once you drank')
-    r = buzz(w, drank, '07:09', 430, 'drink', 'next buzz moved to 7:10'); r.w.off()
-    r = Run(w, '06:30', drank); r.open(); r.snap('6:30, part way'); check('the tap survives a restart', re.match(r'[34]\d\|', r.screen()), r.screen())
-    r.mark = len(r.w.log()); r.w.tap(354, 402); r.until(r'TIDE did trained', 4); time.sleep(1.3); r.snap('Just trained'); check('Just trained lifts the goal', '|true|' in r.screen(), r.screen()); trained = r.save('trained')
-    r = buzz(w, trained, '06:34', 395, 'trained', 'Just trained buzz'); r.w.off()
-    r = Run(w, '06:40', drank); r.open(); r.w.tap(112, 402); r.until(r'TIDE rows', 5); time.sleep(.6); r.snap('second page')
-    r.w.tap(233, 218); check('Pause on the second page', r.until(r'TIDE did pause', 4)); time.sleep(.5); r.snap('paused'); paused = r.save('paused')
-    quiet(w, paused, '07:09', 'paused through 7:10'); r = buzz(w, paused, '07:39', 460, 'drink', 'buzz when the pause ends'); r.w.off()
-    r = Run(w, '06:40', drank); r.open(); r.w.tap(112, 402); r.until(r'TIDE rows', 5); r.w.tap(233, 306); check('Fasting on the second page', r.until(r'TIDE did fast', 4)); time.sleep(.5); r.snap('fasting on'); fasting = r.save('fasting')
-    quiet(w, fasting, '12:04', 'fasting at noon'); r = Run(w, '17:30', fasting); r.open(); r.snap('fasting 5:30 PM'); check('the fasting screen', 'quiet until sunset' in r.screen(), r.screen()); r.w.off()
-    r = buzz(w, fasting, '18:09', 1090, 'drink', 'sunset buzz'); r.w.off()
-    r = Run(w, '22:10', drank); r.open(); r.snap('night'); check('done for the day', 'Done|' in r.screen(), r.screen()); r.w.off()
+    check('and it closes itself', r.until(r'TIDE closes itself', 8)); time.sleep(1); r.snap('closed again')
+    return r.save('drank') if 'TIDE did drank' in r.new() else None
 
 
-w = Watch(1)
-try: story(w)
-except Exception as e: check('the test itself ran to the end', False, repr(e)); 
+def tapped(w, fresh):
+    """The same tap inside the app, in case the alert's buttons can't be reached."""
+    r = Run(w, '05:53', fresh); r.open(); r.w.tap(233, 409); check('Drank inside the app saves', r.until(r'TIDE did drank', 4)); time.sleep(1.4); r.snap('Drank inside the app')
+    return r.save('tapped')
+
+
+def ignored(w, fresh): r = buzz(w, fresh, '06:04', 365, 'again', 'second buzz, first ignored'); r.w.off()
+def let_go(w, fresh): quiet(w, fresh, '06:09', 'after the second buzz')
+def no_repeat(w, d): quiet(w, d, '06:04', 'no repeat once you drank')
+def moved(w, d): r = buzz(w, d, '07:09', 430, 'drink', 'next buzz moved to 7:10'); r.w.off()
+def trained(w, d):
+    r = Run(w, '06:32', d); r.open(); r.snap('6:32, part way'); check('the tap survives a restart', re.match(r'[34]\d\|', r.screen()), r.screen())
+    r.w.tap(354, 402); r.until(r'TIDE did trained', 4); time.sleep(1.3); r.snap('Just trained'); check('Just trained lifts the goal', '|true|' in r.screen() and 'by 11 AM' in r.screen(), r.screen())
+    f = r.save('trained'); r = buzz(w, f, '06:34', 395, 'trained', 'Just trained buzz'); r.w.off()
+def second_page(r):
+    r.open(); r.w.tap(112, 402); ok = r.until(r'TIDE rows', 6); time.sleep(.6); return ok
+def paused(w, d):
+    r = Run(w, '06:40', d); check('the second page opens', second_page(r)); r.snap('second page'); r.w.tap(233, 218); check('Pause works', r.until(r'TIDE did pause', 4)); time.sleep(.5); r.snap('paused')
+    f = r.save('paused'); quiet(w, f, '07:09', 'paused through 7:10'); r = buzz(w, f, '07:39', 460, 'drink', 'buzz when the pause ends'); r.w.off()
+def fasting(w, d):
+    r = Run(w, '06:40', d); second_page(r); r.w.tap(233, 306); check('Fasting works', r.until(r'TIDE did fast', 4)); time.sleep(.5); r.snap('fasting on')
+    f = r.save('fasting'); quiet(w, f, '12:04', 'fasting at noon'); r = Run(w, '17:30', f); r.open(); r.snap('fasting 5:30 PM'); check('the fasting screen', 'quiet until sunset' in r.screen(), r.screen()); r.w.off()
+    r = buzz(w, f, '18:09', 1090, 'drink', 'sunset buzz'); r.w.off()
+def night(w, d): r = Run(w, '22:10', d); r.open(); r.snap('night'); check('done for the day', 'Done|' in r.screen(), r.screen()); r.w.off()
+
+
+free, logs = queue.Queue(), []
+for i in range(1, 5): free.put(Watch(i))
+def on(work, *args):
+    w = free.get()
+    try: return work(w, *args)
+    except Exception as e: check(work.__name__ + ' ran to the end', False, repr(e)); return None
+    finally: logs.append(w.log()); w.off(); free.put(w)
+
+try:
+    fresh = on(first)
+    if fresh:
+        with ThreadPoolExecutor(4) as pool:
+            runs = [pool.submit(on, f, fresh) for f in (ignored, let_go)]
+            a1, a2 = pool.submit(on, answered, fresh), pool.submit(on, tapped, fresh); drank = a1.result() or a2.result()
+            if drank: runs += [pool.submit(on, f, drank) for f in (moved, paused, fasting, trained, no_repeat, night)]
+            for r in runs: r.result()
 finally:
-    log = w.log(); w.close()
+    while not free.empty(): free.get().close()
     if shots: sheet(shots, out / 'tide.png')
     for label, im in shots:
         im.save(out / (re.sub(r'\W+', '-', label) + '.png'))
         if os.environ.get('GITHUB_ACTIONS'):
             b = io.BytesIO(); im.save(b, 'JPEG', quality=80); print(f'IMG tide/{label.replace(" ", "_")} {base64.b64encode(b.getvalue()).decode()}', flush=True)
-    bad = [r for r in results if not r[0]]
+    log = '\n=====\n'.join(logs); (out / 'serial.txt').write_text(log)
     for l in log.splitlines():
-        if re.search(r'TIDE ERROR|TypeError|ReferenceError|SyntaxError|HardFault', l): print('LOG', l[-300:])
-    (out / 'serial.txt').write_text(log)
+        if re.search(r'TIDE|TypeError|ReferenceError|SyntaxError|HardFault', l): print('LOG', l[-300:])
+    errors = re.findall(r'(?:TIDE ERROR|TypeError|ReferenceError|SyntaxError|HardFault)[^\r\n]*', log); check('no errors in the watch log', not errors, errors[:2] or '')
+    bad = [r for r in results if not r[0]]
     print(f'{len(results) - len(bad)} of {len(results)} passed'); sys.exit(bool(bad) or not results)
