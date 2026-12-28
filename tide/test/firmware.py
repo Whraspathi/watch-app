@@ -43,15 +43,14 @@ class Run:
         return None
     def screen(self): m = re.findall(r'TIDE screen ([^\r\n]*)', self.new()); return m[-1] if m else ''
     def open(self):
-        """Open the app list and try its rows until the app answers."""
-        self.w.go('list'); self.snap('app list')
-        for turn in range(4):
-            for y in (233, 330, 136):
-                self.mark = len(self.w.log()); self.w.tap(233, y)
-                if self.until(r'TIDE screen', 4): time.sleep(1.4); return True
-                self.w.monitor('sendkey backspace 100'); time.sleep(1.2)
-            self.w.emu('swipe', '233', '330', '233', '140', '300'); time.sleep(1)
-        return False
+        """The back button switches between the clock and the app list, where Tide is the second row."""
+        on_list = lambda im: im.convert('L').crop((150, 40, 320, 180)).getextrema()[1] < 30
+        for _ in range(6):
+            if on_list(self.w.grab()):
+                time.sleep(.5); self.mark = len(self.w.log()); self.w.tap(233, 358)
+                if self.until(r'TIDE screen', 6): time.sleep(1.4); return True
+            else: self.w.monitor('sendkey backspace 100'); time.sleep(1.8)
+        self.snap('could not open'); return False
     def save(self, name): self.w.off(); p = pathlib.Path(f'/tmp/tide-{name}.flash'); shutil.copyfile(self.w.dir / 'flash.bin', p); return p
 
 
@@ -99,17 +98,8 @@ def story(w):
     r = Run(w, '22:10', drank); r.open(); r.snap('night'); check('done for the day', 'Done|' in r.screen(), r.screen()); r.w.off()
 
 
-def explore(w):
-    variant(); w.boot('05:31', EMU / 'fw/norflash.bin'); w.wait_up(); shots.append(('new watch', w.grab())); w.emu('install', 'tide'); time.sleep(3); shots.append(('after install', w.grab()))
-    print('LOG after install', w.log()[-1500:], flush=True)
-    for i, key in enumerate(['backspace', 'home', 'ret', 'backspace', 'backspace', 'home']):
-        w.monitor(f'sendkey {key} 100'); time.sleep(2); shots.append((f'{i} {key}', w.grab()))
-    for i in range(3): w.emu('swipe', '233', '360', '233', '120', '300'); time.sleep(1.5); shots.append((f'swipe {i}', w.grab()))
-    check('explored', True)
-
-
 w = Watch(1)
-try: (explore if os.environ.get('EXPLORE') else story)(w)
+try: story(w)
 except Exception as e: check('the test itself ran to the end', False, repr(e)); 
 finally:
     log = w.log(); w.close()
@@ -121,4 +111,5 @@ finally:
     bad = [r for r in results if not r[0]]
     for l in log.splitlines():
         if re.search(r'TIDE ERROR|TypeError|ReferenceError|SyntaxError|HardFault', l): print('LOG', l[-300:])
+    (out / 'serial.txt').write_text(log)
     print(f'{len(results) - len(bad)} of {len(results)} passed'); sys.exit(bool(bad) or not results)
