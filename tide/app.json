@@ -1,0 +1,89 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 8731471,
+    "appName": "Tide",
+    "appType": "app",
+    "version": {
+      "code": 1,
+      "name": "0.1.0"
+    },
+    "icon": "icon.png",
+    "vender": "Whraspathi",
+    "description": "Buzzes when it is time for a sip. The tide goes out until you drink."
+  },
+  "permissions": [
+    "device:os.alarm",
+    "device:os.notification",
+    "data:user.hd.workout",
+    "data:user.hd.sleep"
+  ],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "4.0",
+      "target": "4.0",
+      "minVersion": "4.0"
+    }
+  },
+  "targets": {
+    "default": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index",
+            "page/more"
+          ]
+        },
+        "app-service": {
+          "services": [
+            "app-service/check"
+          ]
+        },
+        "app-widget": {
+          "widgets": [
+            {
+              "path": "app-widget/index",
+              "icon": "icon.png",
+              "name": "Tide",
+              "runtime": {
+                "type": "js"
+              }
+            }
+          ]
+        }
+      },
+      "platforms": [
+        {
+          "name": "Amazfit Active 3 Premium",
+          "deviceSource": 10944768
+        },
+        {
+          "name": "Amazfit Active 3 Premium",
+          "deviceSource": 10944769
+        },
+        {
+          "name": "Amazfit Active 3 Premium",
+          "deviceSource": 10944771
+        },
+        {
+          "name": "Amazfit Active 3 Premium",
+          "deviceSource": 10948867
+        }
+      ],
+      "designWidth": 466
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "appName": "Tide",
+      "app-widget": {
+        "widgets": [
+          {
+            "name": "Tide"
+          }
+        ]
+      }
+    }
+  },
+  "defaultLanguage": "en-US"
+}
