@@ -18,16 +18,17 @@ out = pathlib.Path(o.out); out.mkdir(parents=True, exist_ok=True)
 shots, results = [], []
 
 
-def variant():
-    """A throwaway copy for the simulator: Active 2 target, and the log on the console where the test can read it."""
-    dst = pathlib.Path('/tmp/p/tide'); shutil.rmtree(dst, ignore_errors=True)
+def variant(name, worn):
+    """A throwaway copy for the simulator: Active 2 target, and the log on the console where the test can read it.
+    The simulator always says it is off the wrist, which rightly silences Tide. The main copy is told it is worn."""
+    dst = pathlib.Path('/tmp/p') / name; shutil.rmtree(dst, ignore_errors=True)
     shutil.copytree(APP, dst, ignore=shutil.ignore_patterns('test', 'art', 'dist', 'node_modules'))
     f = dst / 'app.json'; j = json.loads(f.read_text())
     j['targets']['default']['platforms'] = [{'name': 'Amazfit Active 2', 'deviceSource': 10092800}]
     f.write_text(json.dumps(j))
     shutil.copytree(dst / 'assets/default', dst / 'assets/default.r')  # where the simulator tool looks
     for s in dst.rglob('*.js'):
-        s.write_text(s.read_text().replace('logger.log(', 'console.log('))
+        s.write_text(s.read_text().replace('logger.log(', 'console.log(').replace('offWrist() ?', 'false ?' if worn else 'offWrist() ?'))
 
 
 class Run:
@@ -70,11 +71,14 @@ def quiet(w, flash, clock, label):
     r = Run(w, clock, flash); m = r.until(r'TIDE (quiet|buzz)[^\r\n]*', 100); check(f'{label}: the check runs and stays quiet', m and m[1] == 'quiet', m and m[0]); r.snap(label); r.w.off()
 
 
-def first(w):
+def first(w, worn=True):
     """Install, open once, and keep the watch's memory from before and after the first tap."""
-    variant(); w.boot('05:31', EMU / 'fw/norflash.bin'); w.wait_up(); w.emu('install', 'tide'); time.sleep(3); w.off()
-    base = pathlib.Path('/tmp/tide-new.flash'); shutil.copyfile(w.dir / 'flash.bin', base)
-    r = Run(w, '05:32', base); ok = r.open(); check('the app opens', ok, r.screen()); r.snap('opened 5:32')
+    name = 'tide' if worn else 'tide-off'
+    variant(name, worn); w.boot('05:31', EMU / 'fw/norflash.bin'); w.wait_up(); w.emu('install', name); time.sleep(3); w.off()
+    base = pathlib.Path(f'/tmp/{name}-new.flash'); shutil.copyfile(w.dir / 'flash.bin', base)
+    r = Run(w, '05:32', base); ok = r.open()
+    if not worn: r.w.off(); shutil.copyfile(w.dir / 'flash.bin', base); m = Run(w, '05:49', base).until(r'TIDE (quiet|buzz)[^\r\n]*', 100); return check('off the wrist it stays quiet when a drink is due', m and 'not worn' in m[0], m and m[0])
+    check('the app opens', ok, r.screen()); r.snap('opened 5:32')
     check('it sets one repeating check', re.search(r'TIDE alarm [1-9]', r.new()))
     return r.save('fresh') if ok else None
 
@@ -128,7 +132,7 @@ try:
     fresh = on(first)
     if fresh:
         with ThreadPoolExecutor(4) as pool:
-            runs = [pool.submit(on, f, fresh) for f in (ignored, let_go)]
+            runs = [pool.submit(on, f, fresh) for f in (ignored, let_go)] + [pool.submit(on, first, False)]
             a1, a2 = pool.submit(on, answered, fresh), pool.submit(on, tapped, fresh); drank = a1.result() or a2.result()
             if drank: runs += [pool.submit(on, f, drank) for f in (moved, paused, fasting, trained, no_repeat, night)]
             for r in runs: r.result()
