@@ -23,6 +23,8 @@ jobs:
         run: node --test tide/test/rules.test.mjs
       - name: Set up the simulator
         run: bash test/setup.sh
+      - name: Build Tide for the watch
+        run: cd tide && zeus build </dev/null
       - name: Run Tide on Zepp's firmware
         run: python3 -u tide/test/firmware.py
       - uses: actions/upload-artifact@v4
