@@ -99,8 +99,17 @@ def story(w):
     r = Run(w, '22:10', drank); r.open(); r.snap('night'); check('done for the day', 'Done|' in r.screen(), r.screen()); r.w.off()
 
 
+def explore(w):
+    variant(); w.boot('05:31', EMU / 'fw/norflash.bin'); w.wait_up(); shots.append(('new watch', w.grab())); w.emu('install', 'tide'); time.sleep(3); shots.append(('after install', w.grab()))
+    print('LOG after install', w.log()[-1500:], flush=True)
+    for i, key in enumerate(['backspace', 'home', 'ret', 'backspace', 'backspace', 'home']):
+        w.monitor(f'sendkey {key} 100'); time.sleep(2); shots.append((f'{i} {key}', w.grab()))
+    for i in range(3): w.emu('swipe', '233', '360', '233', '120', '300'); time.sleep(1.5); shots.append((f'swipe {i}', w.grab()))
+    check('explored', True)
+
+
 w = Watch(1)
-try: story(w)
+try: (explore if os.environ.get('EXPLORE') else story)(w)
 except Exception as e: check('the test itself ran to the end', False, repr(e)); 
 finally:
     log = w.log(); w.close()
