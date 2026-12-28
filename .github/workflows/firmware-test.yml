@@ -3,6 +3,7 @@ name: Firmware test
 on:
   push:
     branches: [main]
+    paths-ignore: ['packages/**', '**.md']
   workflow_dispatch:
 
 permissions:
@@ -27,6 +28,16 @@ jobs:
         run: cd tide && zeus build </dev/null
       - name: Run Tide on Zepp's firmware
         run: python3 -u tide/test/firmware.py
+      - name: Take the package out, now that everything passed
+        run: |
+          unzip -q tide/dist/*.zab -d /tmp/unpacked
+          mkdir -p /tmp/package && cp "$(find /tmp/unpacked -name '*.zpk' | head -n 1)" /tmp/package/tide.zpk
+          cd /tmp/package && sha256sum tide.zpk && unzip -l tide.zpk && unzip -p tide.zpk device.zip > device.zip && unzip -p device.zip app.json | head -c 1500 && rm device.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tide-package
+          path: /tmp/package
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
