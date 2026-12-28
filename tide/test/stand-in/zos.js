@@ -14,7 +14,7 @@ export function createWidget(type, o) {
     known(n, FIELDS, type); for (const k of ['x', 'y', 'w', 'h']) if (k in n && !Number.isFinite(n[k])) throw new Error(type + ' ' + k + ' is ' + n[k])
     Object.assign(st, n); el.style.left = st.x + 'px'; el.style.top = st.y + 'px'
     const src = st.src || st.normal_src
-    if (src && el.dataset.src !== src) { el.dataset.src = src; el.innerHTML = `<img src="/assets/default.r/${src}" style="display:block">`; el.firstChild.onerror = () => W.log.push('TIDE ERROR missing picture ' + src) }
+    if (src && el.dataset.src !== src) { el.dataset.src = src; el.innerHTML = `<img src="/assets/default/${src}" style="display:block">`; el.firstChild.onerror = () => W.log.push('TIDE ERROR missing picture ' + src) }
     if (type !== 'IMG') { el.style.width = st.w + 'px'; el.style.height = st.h + 'px' }
     if (type === 'TEXT' || (type === 'BUTTON' && !src)) { el.textContent = st.text; el.style.cssText += `;font:500 ${st.text_size}px "Noto Sans",sans-serif;line-height:${st.h}px;color:${hex(st.color)};text-align:${st.align_h === 'left' ? 'left' : 'center'};white-space:nowrap;border-radius:${st.radius || 0}px;${st.normal_color !== undefined ? 'background:' + hex(st.normal_color) : ''}`; if (el.scrollWidth > st.w + 1) W.log.push('TIDE ERROR text too wide: ' + st.text) }
   }

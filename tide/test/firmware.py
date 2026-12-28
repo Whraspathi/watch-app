@@ -24,6 +24,7 @@ def variant():
     f = dst / 'app.json'; j = json.loads(f.read_text())
     j['targets']['default']['platforms'] = [{'name': 'Amazfit Active 2', 'deviceSource': 10092800}]
     f.write_text(json.dumps(j))
+    shutil.copytree(dst / 'assets/default', dst / 'assets/default.r')  # where the simulator tool looks
     for s in dst.rglob('*.js'):
         s.write_text(s.read_text().replace('logger.log(', 'console.log('))
 

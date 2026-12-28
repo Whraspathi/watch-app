@@ -1,9 +1,9 @@
-// node art/render.mjs: writes assets/default.r/*.png and lib/glyphs.js. Needs @sparticuz/chromium and puppeteer-core in the folder it runs from.
+// node art/render.mjs: writes assets/default/*.png and lib/glyphs.js. Needs @sparticuz/chromium and puppeteer-core in the folder it runs from.
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 const need = createRequire(process.env.TOOLS || process.cwd() + '/x.js')
 const chromium = (await import(need.resolve('@sparticuz/chromium'))).default, pp = (await import(need.resolve('puppeteer-core'))).default
-const root = new URL('..', import.meta.url).pathname, out = root + 'assets/default.r/'
+const root = new URL('..', import.meta.url).pathname, out = root + 'assets/default/'
 mkdirSync(out + 'img', { recursive: true })
 const b = await pp.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: 'shell' }), p = await b.newPage()
 await p.setContent('<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@900&display=block" rel="stylesheet"><body style="margin:0;background:none">', { waitUntil: 'networkidle0' })
