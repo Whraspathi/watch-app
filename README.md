@@ -14,6 +14,22 @@ On the screen the sea runs out as the minutes pass and leaves a boat on the sand
 
 `tide/lib/rules.js` holds every buzz rule. The numbers are general estimates, not medical advice.
 
+## Install
+
+1. In the Zepp app, turn on Developer Mode: Profile, Settings, About, then tap the Zepp icon 7 times.
+2. Use its Scan on [this code](packages/tide-install-qr.png), with the watch connected.
+3. Open Tide once on the watch. That first opening starts the reminders.
+
+The code points at `packages/tide.zpk`, which GitHub replaces only after a build passes every test.
+
+If the phone won't take the code, Zepp's own tool makes another one. On a computer with Node.js 22 or newer and a Zepp Open Platform account, run this inside the `tide` folder and scan what it shows:
+
+```
+npm install -g @zeppos/zeus-cli
+zeus login
+zeus preview
+```
+
 ## Tests
 
 - `node --test tide/test/rules.test.mjs`: the rules, replayed over whole days.
