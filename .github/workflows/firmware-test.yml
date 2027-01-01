@@ -3,7 +3,7 @@ name: Firmware test
 on:
   push:
     branches: [main]
-    paths-ignore: ['packages/**', '**.md']
+    paths-ignore: ['packages/**', '**.md', 'waktu/**', '.github/workflows/waktu-test.yml']
   workflow_dispatch:
 
 permissions:

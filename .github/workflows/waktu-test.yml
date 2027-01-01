@@ -2,7 +2,8 @@ name: Waktu on the firmware
 
 on:
   push:
-    branches: [waktu]
+    branches: [main, waktu]
+    paths: ['waktu/**', 'test/**', '.github/workflows/waktu-test.yml']
   workflow_dispatch:
 
 permissions:
@@ -31,7 +32,7 @@ jobs:
         run: |
           unzip -q waktu/dist/*.zab -d /tmp/unpacked
           mkdir -p /tmp/package && cp "$(find /tmp/unpacked -name '*.zpk' | head -n 1)" /tmp/package/waktu.zpk
-          cd /tmp/package && sha256sum waktu.zpk && unzip -l waktu.zpk
+          cd /tmp/package && sha256sum waktu.zpk && unzip -l waktu.zpk && unzip -p waktu.zpk device.zip > device.zip && unzip -p device.zip app.json | head -c 1500 && rm device.zip
       - uses: actions/upload-artifact@v4
         with:
           name: waktu-package
@@ -43,3 +44,26 @@ jobs:
           name: waktu-test
           path: /tmp/waktu-test
           retention-days: 14
+
+  # The install code points at packages/waktu.zpk on main, so only a tested build lands there.
+  hand-out:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: waktu-package
+          path: /tmp/package
+      - name: Save the package to the repo
+        run: |
+          mkdir -p packages && cp /tmp/package/waktu.zpk packages/waktu.zpk
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add packages/waktu.zpk
+          git diff --cached --quiet || git commit -m 'Build Waktu'
+          git push
