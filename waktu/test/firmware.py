@@ -63,7 +63,7 @@ class Run:
         run('mousemove', '233', '395', 'mousedown', '1')
         for y in range(375, 90, -20): run('mousemove', '233', str(y)); time.sleep(.02)
         run('mouseup', '1'); time.sleep(1.2)
-    def save(self, name): time.sleep(2.5); self.w.off(); p = pathlib.Path(f'/tmp/waktu-{name}.flash'); shutil.copyfile(self.w.dir / 'flash.bin', p); return p
+    def save(self, name): time.sleep(5); self.w.off(); p = pathlib.Path(f'/tmp/waktu-{name}.flash'); shutil.copyfile(self.w.dir / 'flash.bin', p); return p
 
 
 def check(what, ok, seen=''):
@@ -99,6 +99,10 @@ def undo(w, fresh):
     check('Undo takes a wrong tap back', r.until(r'WAKTU undone', 4) and r.until(r'Prayed/Later', 3), r.screen()); r.w.off()
 def ignored(w, fresh):
     r = ring(w, fresh, SUN, '11:56', 'dzuhur adhan', 'adhan to ignore'); check('left alone it closes itself', r.until(r'WAKTU closes itself', 75)); return r.save('ignored')
+def button(w, fresh):
+    r = ring(w, fresh, SUN, '11:56', 'dzuhur adhan', 'adhan to leave by button')
+    for _ in range(2): w.monitor('sendkey backspace 100'); time.sleep(.9)  # the first press stops the buzz, the second leaves
+    check('leaving at once still sets the next buzzes', r.until(r'WAKTU alarms (2\d|3\d) refused 0', 5), r.screen()); r.snap('left by button'); return r.save('button')
 def later(w, fresh):
     r = ring(w, fresh, SUN, '11:56', 'dzuhur adhan', 'adhan to put off'); r.w.tap(233, 395); r.until(r'WAKTU did later', 4); time.sleep(.6); r.snap('Later')
     r.w.tap(162, 318); check('Later takes another time', r.until(r'WAKTU did 15 dzuhur', 4) and r.until(r'12:1[23]', 3), r.screen()); return r.save('later')
@@ -141,9 +145,9 @@ try:
     with ThreadPoolExecutor(4) as pool:
         runs = [pool.submit(on, first, True)]; fresh = on(first)
         if fresh:
-            p, i, l = (pool.submit(on, f, fresh) for f in (adhan, ignored, later))
+            p, i, l, b = (pool.submit(on, f, fresh) for f in (adhan, ignored, later, button))
             runs += [pool.submit(on, f, fresh) for f in (subuh, dhuha, undo, today, friday)]
-            for done, nexts in ((p, (no_more, onward)), (i, (again, last)), (l, (back,))):
+            for done, nexts in ((p, (no_more, onward)), (i, (again, last)), (l, (back,)), (b, (again,))):
                 if done.result(): runs += [pool.submit(on, f, done.result()) for f in nexts]
         for r in runs: r.result()
 finally:

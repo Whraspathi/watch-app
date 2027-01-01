@@ -1,6 +1,6 @@
 // All wake-ups: one check every five minutes, and one alarm for every coming buzz. They survive a restart.
 // Setting or cancelling one holds the watch up for a moment, and a tap in that moment is lost. So only what changed is
-// touched, a few at a time. A small book in a file of its own remembers which alarm is which.
+// touched, one at a time. A small book in a file of its own remembers which alarm is which.
 import { set, cancel, getAllAlarms, REPEAT_MINUTE } from '@zos/alarm'
 import { wakeups, abs } from './day.js'
 import { utc } from './watch.js'
@@ -28,7 +28,7 @@ function work(n) {
   for (; n > 0 && job.sets.length; n--) { const k = job.sets.shift(), id = ask(job.want[k]); if (id) job.book[k] = id; else job.refused++ }
   for (; n > 0 && job.ends.length; n--) try { cancel(job.ends.shift()) } catch (e) {}
 }
-function next() { job.timer = null; work(2); if (job.sets.length || job.ends.length) job.timer = setTimeout(next, 40); else close() }
+function next() { job.timer = null; work(1); if (job.sets.length || job.ends.length) job.timer = setTimeout(next, 70); else close() }
 function close() { const j = job; job = null; if (j.touched) saveBook(j.book); if (j.done) j.done({ n: Object.keys(j.book).length - (j.book.check ? 1 : 0), refused: j.refused, check: j.book.check || 0, touched: j.touched }) }
 // Before a page goes: whatever is left, at once
 export function finish() { if (!job) return; if (job.timer) clearTimeout(job.timer); work(999); close() }

@@ -24,8 +24,8 @@ const show = (w, on) => w.setProperty(prop.VISIBLE, on)
 let ui, rec, t, w, ring, beats, pick, pickFor, undo, note, closeAt, stopGps, searching, timer, shown, skyNow, due, looking, buzzer, sounds, tested
 
 function read() { t = now(); w = world(rec, t, ended(t)) }
-function plan() { due = false; arrange(rec, w, t, (a) => logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' check ' + a.check + ' touched ' + a.touched)) }
-function keep() { if (!save(rec)) logger.log('WAKTU NOT SAVED'); read(); due = true } // the alarms follow once the answer shows
+function plan() { due = 0; arrange(rec, w, t, (a) => logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' check ' + a.check + ' touched ' + a.touched)) }
+function keep() { if (!save(rec)) logger.log('WAKTU NOT SAVED'); read(); due = Date.now() + 2500 } // the alarms wait until your thumb is likely done
 
 function quiet() { beats = null; try { buzzer && buzzer.stop() } catch (e) {} try { sounds && sounds.stop() } catch (e) {} }
 function buzz(mode) { if (!buzzer) buzzer = new Vibrator(); buzzer.start({ mode }) }
@@ -85,6 +85,7 @@ function picture(ids) {
   let x = 233 - ids.reduce((n, id) => n + GLYPH[id].a, 0) / 2
   ui.big.forEach((g, i) => { if (i >= ids.length) return show(g, false); g.setProperty(prop.MORE, { x: px(Math.round(x) - 7), y: px(96), src: pic('t_' + ids[i]) }); show(g, true); x += GLYPH[ids[i]].a })
 }
+function leave() { if (due) plan(); finish(); logger.log('WAKTU closes itself'); home() }
 function refresh() {
   read(); maybeRing()
   const s = say(w, rec, pick ? { pick: CHIPS, min: pick } : null), hint = where(rec, searching), idle = !tested && !s.chips && !(s.btn || []).length && !note
@@ -113,24 +114,24 @@ function refresh() {
   logger.log('WAKTU screen ' + key)
 }
 function tick() {
-  const at = Date.now(), had = due
+  const at = Date.now()
   if (beats && ring && beats.length && at - ring.at >= beats[0] * 1000) { beats.shift(); buzz(ring.kind === 'soft' || ring.kind === 'soon' ? VIBRATOR_SCENE_NOTIFICATION : VIBRATOR_SCENE_STRONG_REMINDER) }
   if (undo && at > undo.until) { undo = null; shown = '' }
-  if (ring && closeAt && at > closeAt) { quiet(); ring = null; if (searching && !rec.trip) closeAt = 0; else if (!searching) { logger.log('WAKTU closes itself'); return home() } }
-  if (!ring && closeAt && at > closeAt && !(searching && rec.trip)) { closeAt = 0; if (stopGps) stopGps(); logger.log('WAKTU closes itself'); return home() }
-  refresh(); if (had) plan()
+  if (ring && closeAt && at > closeAt) { quiet(); ring = null; if (searching && !rec.trip) closeAt = 0; else if (!searching) { return leave() } }
+  if (!ring && closeAt && at > closeAt && !(searching && rec.trip)) { closeAt = 0; if (stopGps) stopGps(); return leave() }
+  refresh(); if (due && at > due) plan()
 }
 
 Page({
   onInit(param) {
     looking = param === 'look'
     guard(() => {
-      ui = null; ring = beats = pick = undo = note = stopGps = buzzer = sounds = null; closeAt = 0; due = searching = tested = false; shown = skyNow = ''
+      ui = null; ring = beats = pick = undo = note = stopGps = buzzer = sounds = null; closeAt = 0; due = 0; searching = tested = false; shown = skyNow = ''
       rec = load(); read()
       const at = abs(t.n, t.min)
       if (!rec.since || at - rec.planned > 600) { rec = Object.assign({}, rec, { since: rec.since || at, planned: at }); save(rec); read() }
       const said = typeof param === 'string' && param.match(/^(prayed|later|up|ten|close):(\w+)$/), g = getApp()._options.globalData
-      if (said && !g.used) { g.used = true; tap(said[1], said[2]) } else { maybeRing(); due = true }
+      if (said && !g.used) { g.used = true; tap(said[1], said[2]) } else { maybeRing(); due = Date.now() + (ring ? 5000 : 1500) }
     })
   },
   build() {
