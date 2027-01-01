@@ -33,6 +33,7 @@ def variant(name, trip):
     swap('lib/watch.js', 'zone: Math', 'zone: 7, real: Math'); swap('lib/alarms.js', 'utc(at, t.zone)', 'utc(at, t.real)')
     lat, lon = (-7.262, 112.748) if trip else (-6.2, 106.82)  # the simulator does find itself, somewhere in China
     swap('lib/gps.js', 'lat = g.getLatitude(), lon = g.getLongitude()', f'lat = g.getLatitude() * 0 + {lat}, lon = g.getLongitude() * 0 + {lon}')
+    if trip: swap('page/list.js', 'stopGps = search(SEARCH, (fix) => guard(() => {', 'stopGps = search(SEARCH, (fix) => guard(() => { fix = fix && { lat: -6.92, lon: 107.61 }')  # the button finds Bandung
     for s in dst.rglob('*.js'): s.write_text(s.read_text().replace('logger.log(', 'console.log('))
 
 
@@ -84,12 +85,30 @@ def first(w, trip=False):
     base = pathlib.Path(f'/tmp/{name}-new.flash'); shutil.copyfile(w.dir / 'flash.bin', base)
     r = Run(w, SUN, '10:00', base); ok = r.open()
     if trip:
-        check('a fix in another city moves the times', r.until(r'WAKTU place Surabaya new', 10) and r.until(r'screen [^\r\n]*11:3[34] AM|screen [^\r\n]*Dzuhur is at', 5), r.screen()); time.sleep(.6); r.snap('new city'); r.w.off(); return
+        check('a fix in another city moves the times', r.until(r'WAKTU place Surabaya new', 10) and r.until(r'screen [^\r\n]*11:3[34] AM|screen [^\r\n]*Dzuhur is at', 5), r.screen()); time.sleep(.6); r.snap('new city')
+        r.w.tap(233, 384); r.until(r'WAKTU list', 5); time.sleep(.8); find(r); m = r.until(r'WAKTU did find (\w+) (\w+)', 12)
+        check('Check location finds the next city and its times', m and m[1] == 'Bandung' and r.until(r'list [^\r\n]*dzuhur 11:54 AM', 4), r.screen()); time.sleep(.6); r.snap('Check location, new city'); return r.save('bandung')
     check('the app opens', ok, r.screen()); r.snap('first opening')
     m = r.until(r'WAKTU alarms (\d+) refused (\d+) check (\d+)', 8); check('every alarm is accepted', m and int(m[1]) >= 13 and m[2] == '0' and int(m[3]) > 0, m and m[0])
     m = r.until(r'WAKTU took (\d+) ms[^\r\n]*', 1); return r.save('fresh') if ok else None
 
 
+def find(r):
+    """Scroll to the place button and press it."""
+    r.swipe_up()
+    for y in (233, 280, 190, 330, 150, 380):
+        r.w.tap(233, y)
+        if r.until(r'WAKTU did check location', 1.2): return True
+        if 'WAKTU did' in r.new()[r.new().rfind('WAKTU list'):]: break
+    return False
+def bandung(w, f): r = ring(w, f, SUN, '11:53', 'dzuhur adhan', 'the adhan of the city that the button found'); r.w.off()
+def same_city(w, fresh):
+    r = Run(w, SUN, '12:40', fresh); r.open(); r.w.tap(233, 325); r.until(r'WAKTU did prayed', 4); time.sleep(5.6); r.w.tap(233, 384); r.until(r'WAKTU list', 5); time.sleep(.8); find(r)
+    m = r.until(r'WAKTU did find (\w+) (\w+)', 12); check('Check location in the same city', m and m[1] == 'Jakarta' and m[2] == 'same', m and m[0]); time.sleep(.6); r.snap('Check location, same city'); return r.save('found')
+def update(w, f):
+    """Install over the older one, as a second scan does: same app number, so the watch should keep what it saved."""
+    w.boot('12:50', f, SUN); w.wait_up(); w.emu('install', 'waktu'); time.sleep(3); w.off(); p = pathlib.Path('/tmp/waktu-updated.flash'); shutil.copyfile(w.dir / 'flash.bin', p)
+    r = Run(w, SUN, '12:52', p); r.open(); check('installing it again keeps today\u2019s marks and the place', 'ahead,done' in r.screen() and 'Jakarta' in r.screen(), r.screen()); m = r.until(r'WAKTU alarms (\d+) refused 0', 8); check('and the alarms are there', m and int(m[1]) > 8, m and m[0]); r.snap('after an update'); r.w.off()
 def adhan(w, fresh):
     r = ring(w, fresh, SUN, '11:56', 'dzuhur adhan', 'adhan'); r.w.tap(233, 325)
     check('Prayed saves', r.until(r'WAKTU did prayed dzuhur', 4) and 'NOT SAVED' not in r.new(), r.screen()); time.sleep(.8); r.snap('after Prayed')
@@ -125,9 +144,9 @@ def friday(w, fresh):
 def today(w, fresh):
     r = Run(w, SUN, '12:30', fresh); r.open(); r.w.tap(233, 325); r.until(r'WAKTU did prayed', 4); time.sleep(5.6); r.w.tap(233, 384); check('the list opens', r.until(r'WAKTU list', 5), r.screen()); time.sleep(.8); r.snap('today')
     r.w.tap(233, 288); m = r.until(r'WAKTU did (un)?prayed (\w+)', 4); check('a tap on the list changes a prayer', m, m and m[0])
-    for _ in range(3): r.swipe_up()
+    for _ in range(5): r.swipe_up()
     r.snap('switches')
-    for y in (323, 350, 290):
+    for y in (323, 350, 290, 250, 380):
         r.w.tap(233, y)
         if r.until(r'WAKTU did set test', 1.5): break
     m = r.until(r'WAKTU ring test', 130); check('the test ring comes up over an open page', m, m and m[0]); time.sleep(.8); r.snap('test ring'); r.w.off()
@@ -143,11 +162,12 @@ def on(work, *args):
 
 try:
     with ThreadPoolExecutor(4) as pool:
-        runs = [pool.submit(on, first, True)]; fresh = on(first)
+        trip = pool.submit(on, first, True); runs = []; fresh = on(first)
         if fresh:
+            s = pool.submit(on, same_city, fresh)
             p, i, l, b = (pool.submit(on, f, fresh) for f in (adhan, ignored, later, button))
             runs += [pool.submit(on, f, fresh) for f in (subuh, dhuha, undo, today, friday)]
-            for done, nexts in ((p, (no_more, onward)), (i, (again, last)), (l, (back,)), (b, (again,))):
+            for done, nexts in ((p, (no_more, onward)), (i, (again, last)), (l, (back,)), (b, (again,)), (trip, (bandung,)), (s, (update,))):
                 if done.result(): runs += [pool.submit(on, f, done.result()) for f in nexts]
         for r in runs: r.result()
 finally:

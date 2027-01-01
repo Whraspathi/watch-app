@@ -23,6 +23,7 @@ bright path ahead of the sun is the time left.
 - Later brings it back after 15, 30 or 60 minutes or after a tracked workout, always before the time runs out.
 - Subuh rings every 5 minutes until you tap I'm up. Jumat also buzzes 45 minutes ahead. Dhuha and Tahajud get one soft buzz.
 - It finds your city by itself: a short GPS look at each buzz, and after a flight or a new time zone.
+  Check location on the Today screen looks at once.
 - The times are worked out on the watch the way Kemenag does it. They match its published tables for Jakarta, Bandung and
   Surabaya to within a minute. Elsewhere they use your position plus one spare minute.
 - It keeps today only, and everything stays on the watch.

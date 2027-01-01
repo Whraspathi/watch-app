@@ -21,9 +21,11 @@ const BEATS = { adhan: [0, 3, 6], again: [0, 3], ending: [0, 2, 4, 6, 8], soft: 
 const DARK = 0x10233f, WHITE = 0xffffff, RED = 0xd8341a, GLASS = 0x33445f, GREEN = 0x0c6b4f
 const pic = (n) => 'img/' + n + '.png', guard = (f) => { try { return f() } catch (e) { logger.log('WAKTU ERROR ' + e + ' ' + (e && e.stack)) } }
 const show = (w, on) => w.setProperty(prop.VISIBLE, on)
-let ui, rec, t, w, ring, beats, pick, pickFor, undo, note, closeAt, stopGps, searching, timer, shown, skyNow, due, looking, buzzer, sounds, tested
+let ui, rec, t, w, ring, beats, pick, pickFor, undo, note, closeAt, stopGps, searching, timer, shown, skyNow, due, looking, rev, buzzer, sounds, tested
 
-function read() { t = now(); w = world(rec, t, ended(t)) }
+// The list page can change the record while this one waits under it, and says so by a higher rev
+const shared = () => getApp()._options.globalData
+function read() { const r = shared().rev || 0; if (r !== rev) { rev = r; rec = load() } t = now(); w = world(rec, t, ended(t)) }
 function plan() { due = 0; arrange(rec, w, t, (a) => logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' check ' + a.check + ' touched ' + a.touched)) }
 function keep() { if (!save(rec)) logger.log('WAKTU NOT SAVED'); read(); due = Date.now() + 2500 } // the alarms wait until your thumb is likely done
 
@@ -53,6 +55,7 @@ function lookAround() {
   stopGps = search(secs, (fix) => guard(() => { searching = false; stopGps = null; shown = ''; if (fix) found(fix); else logger.log('WAKTU gps none') }))
 }
 function found(fix) {
+  read()
   const had = rec.place, was = ring && w.v.p, m = moved(rec, placeOf(fix.lat, fix.lon), t)
   rec = Object.assign({}, m.rec, { hPa: pressure() || rec.hPa || 0 })
   if (m.other) keep(); else { save(rec); read() }
@@ -127,10 +130,10 @@ Page({
     looking = param === 'look'
     guard(() => {
       ui = null; ring = beats = pick = undo = note = stopGps = buzzer = sounds = null; closeAt = 0; due = 0; searching = tested = false; shown = skyNow = ''
-      rec = load(); read()
+      rev = shared().rev || 0; rec = load(); read()
       const at = abs(t.n, t.min)
       if (!rec.since || at - rec.planned > 600) { rec = Object.assign({}, rec, { since: rec.since || at, planned: at }); save(rec); read() }
-      const said = typeof param === 'string' && param.match(/^(prayed|later|up|ten|close):(\w+)$/), g = getApp()._options.globalData
+      const said = typeof param === 'string' && param.match(/^(prayed|later|up|ten|close):(\w+)$/), g = shared()
       if (said && !g.used) { g.used = true; tap(said[1], said[2]) } else { maybeRing(); due = Date.now() + (ring ? 5000 : 1500) }
     })
   },
@@ -148,7 +151,7 @@ Page({
       ui.line = text(43, 184, 380, 38, 28, WHITE)
       ui.dots = [0, 1, 2, 3, 4].map((i) => img('dot_ahead', 148 + i * 36, 228))
       ui.sub = text(63, 306, 340, 36, 26, WHITE) // before the buttons: text made later lies on top and takes their taps
-      const first = () => tap(ui.acts[0]), more = () => { if (due) plan(); finish(); push({ url: 'page/list' }) }
+      const first = () => tap(ui.acts[0]), more = () => { if (stopGps) stopGps(); stopGps = null; searching = false; closeAt = 0; if (due) plan(); finish(); push({ url: 'page/list' }) }
       ui.main = button(117, 292, 232, 66, '', 31, DARK, WHITE, 0xc9d4e2, first); ui.mainRed = button(117, 292, 232, 66, '', 31, WHITE, RED, 0x9c2410, first)
       ui.second = button(133, 368, 200, 54, '', 27, WHITE, GLASS, 0x1e2b40, () => tap(ui.acts[1]))
       ui.undo = button(147, 368, 172, 54, 'Undo', 27, WHITE, GLASS, 0x1e2b40, takeBack)
