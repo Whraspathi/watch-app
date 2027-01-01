@@ -126,7 +126,8 @@ Page({
     guard(() => {
       ui = null; ring = beats = pick = undo = note = stopGps = buzzer = sounds = null; closeAt = 0; due = searching = tested = false; shown = skyNow = ''
       rec = load(); read()
-      if (!rec.since) { rec = Object.assign({}, rec, { since: abs(t.n, t.min) }); save(rec); read() }
+      const at = abs(t.n, t.min)
+      if (!rec.since || at - rec.planned > 600) { rec = Object.assign({}, rec, { since: rec.since || at, planned: at }); save(rec); read() }
       const said = typeof param === 'string' && param.match(/^(prayed|later|up|ten|close):(\w+)$/), g = getApp()._options.globalData
       if (said && !g.used) { g.used = true; tap(said[1], said[2]) } else { maybeRing(); plan() }
     })

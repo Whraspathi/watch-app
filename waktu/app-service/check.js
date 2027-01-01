@@ -25,7 +25,7 @@ AppService({
       if (soft) alert(soft.p, soft, 'due')
       else if (lost) alert(lost.p, lost.b, 'rescued')
       else logger.log('WAKTU check ' + w.n + ' ' + Math.round(w.t * 10) / 10 + ' quiet, read in ' + (read - began) + ', worked out in ' + (Date.now() - read) + ', hPa ' + Math.round(rec.hPa || 0))
-      if (!own && runDry()) logger.log('WAKTU out of alarms, opens to set them: ' + openSoon())
+      if (!own && runDry(rec, t)) logger.log('WAKTU out of alarms, opens to set them: ' + openSoon())
       else if (!own && rec.hPa) {
         const hPa = pressure(), trip = feel(rec.trip, hPa, rec.hPa, t), go = lookNow(trip, t)
         if (go) trip.looks++
