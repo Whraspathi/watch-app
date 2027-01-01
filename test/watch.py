@@ -58,7 +58,7 @@ class Watch:
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.qemu = None
 
-    def boot(self, clock, flash):
+    def boot(self, clock, flash, day='2026-12-27'):
         self.off()
         shutil.copyfile(flash, self.dir / 'flash.bin')
         for _ in range(100):
@@ -70,7 +70,7 @@ class Watch:
             '-drive', f'file={self.dir}/flash.bin,bus=0,unit=0,format=raw', '-kernel', str(self.dir / 'fw/main.elf'),
             '-nic', f'user,id=usernet,hostfwd=tcp::{self.port}-:7833,model=lan9118',
             '-display', 'gtk,show-cursor=on', '-monitor', f'unix:{self.dir}/monitor.sock,server,nowait',
-            '-serial', f'file:{self.dir}/serial.log', '-rtc', f'base=2026-12-27T{clock}:00'],
+            '-serial', f'file:{self.dir}/serial.log', '-rtc', f'base={day}T{clock}:00'],
             env=dict(self.env, LD_LIBRARY_PATH=str(self.dir / 'qemu/lib')),
             stdout=subprocess.DEVNULL, stderr=(self.dir / 'qemu.log').open('w'))
 

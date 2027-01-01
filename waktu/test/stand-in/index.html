@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@500&display=block" rel="stylesheet">
+<script type="importmap">{"imports": {"@zos/ui": "/test/stand-in/zos.js", "@zos/interaction": "/test/stand-in/zos.js", "@zos/router": "/test/stand-in/zos.js", "@zos/utils": "/test/stand-in/zos.js", "@zos/fs": "/test/stand-in/zos.js", "@zos/sensor": "/test/stand-in/zos.js", "@zos/alarm": "/test/stand-in/zos.js", "@zos/notification": "/test/stand-in/zos.js", "@zos/app-service": "/test/stand-in/zos.js", "@zos/settings": "/test/stand-in/zos.js", "@zos/display": "/test/stand-in/zos.js"}}</script>
+<body style="margin:0;background:#444"><div id="screen" style="position:relative;width:466px;height:466px;overflow:hidden;background:#000"></div>
+<script>const WATCH = globalThis.WATCH = { offset: 0, files: {}, log: [], alarms: {}, nextId: 1, notes: [], nav: [], sleep: 0, wear: 1, woke: 0, workouts: [], fix: null, hPa: 1009, mode: {}, buzzes: [], keys: null, gestures: null }
+const realNow = Date.now.bind(Date); Date.now = () => realNow() + WATCH.offset
+const APP = { _options: { globalData: {} } }; const HOLD = {}
+globalThis.getApp = () => APP; globalThis.App = () => {}; for (const k of ['Page', 'AppService', 'AppWidget']) globalThis[k] = (o) => { HOLD[k] = o }
+</script></body>

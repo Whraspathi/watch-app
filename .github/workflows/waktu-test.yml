@@ -1,0 +1,45 @@
+name: Waktu on the firmware
+
+on:
+  push:
+    branches: [waktu]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the prayer times and the buzz rules
+        run: node --test waktu/test/*.test.mjs
+      - name: Set up the simulator
+        run: bash test/setup.sh
+      - name: Build Waktu for the watch
+        run: cd waktu && zeus build </dev/null
+      - name: Run Waktu on Zepp's firmware
+        run: python3 -u waktu/test/firmware.py
+      - name: Take the package out, now that everything passed
+        run: |
+          unzip -q waktu/dist/*.zab -d /tmp/unpacked
+          mkdir -p /tmp/package && cp "$(find /tmp/unpacked -name '*.zpk' | head -n 1)" /tmp/package/waktu.zpk
+          cd /tmp/package && sha256sum waktu.zpk && unzip -l waktu.zpk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: waktu-package
+          path: /tmp/package
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: waktu-test
+          path: /tmp/waktu-test
+          retention-days: 14
