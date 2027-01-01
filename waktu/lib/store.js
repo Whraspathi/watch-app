@@ -28,5 +28,7 @@ export function load() {
   rec.trip = c && c.rec && c.rec.trip && c.rec.since > rec.fixed ? c.rec.trip : null
   return rec
 }
+export const readBook = () => { const x = newest('alarms'); return (x && x.rec) || {} }
+export const saveBook = (book) => write('alarms', book)
 export const save = (rec) => write('rec', Object.assign({}, rec, { trip: null }))
 export const saveTrip = (trip, since) => write('trip', { trip, since })

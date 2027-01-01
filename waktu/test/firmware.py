@@ -63,7 +63,7 @@ class Run:
         run('mousemove', '233', '395', 'mousedown', '1')
         for y in range(375, 90, -20): run('mousemove', '233', str(y)); time.sleep(.02)
         run('mouseup', '1'); time.sleep(1.2)
-    def save(self, name): self.w.off(); p = pathlib.Path(f'/tmp/waktu-{name}.flash'); shutil.copyfile(self.w.dir / 'flash.bin', p); return p
+    def save(self, name): time.sleep(2.5); self.w.off(); p = pathlib.Path(f'/tmp/waktu-{name}.flash'); shutil.copyfile(self.w.dir / 'flash.bin', p); return p
 
 
 def check(what, ok, seen=''):
@@ -86,7 +86,7 @@ def first(w, trip=False):
     if trip:
         check('a fix in another city moves the times', r.until(r'WAKTU place Surabaya new', 10) and r.until(r'screen [^\r\n]*11:3[34] AM|screen [^\r\n]*Dzuhur is at', 5), r.screen()); time.sleep(.6); r.snap('new city'); r.w.off(); return
     check('the app opens', ok, r.screen()); r.snap('first opening')
-    m = r.until(r'WAKTU alarms (\d+) refused (\d+) check (\d+)', 3); check('every alarm is accepted', m and int(m[1]) >= 13 and m[2] == '0' and int(m[3]) > 0, m and m[0])
+    m = r.until(r'WAKTU alarms (\d+) refused (\d+) check (\d+)', 8); check('every alarm is accepted', m and int(m[1]) >= 13 and m[2] == '0' and int(m[3]) > 0, m and m[0])
     m = r.until(r'WAKTU took (\d+) ms[^\r\n]*', 1); return r.save('fresh') if ok else None
 
 

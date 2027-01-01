@@ -10,7 +10,7 @@ import { load, save } from '../lib/store.js'
 import { world, act, moved, abs, AFTER_WORKOUT } from '../lib/day.js'
 import { placeOf } from '../lib/cities.js'
 import { say, where, CHIPS, NAMES, clock } from '../lib/words.js'
-import { setAll } from '../lib/alarms.js'
+import { arrange, finish } from '../lib/alarms.js'
 import { search } from '../lib/gps.js'
 import { GLYPH } from '../lib/glyphs.js'
 
@@ -24,8 +24,8 @@ const show = (w, on) => w.setProperty(prop.VISIBLE, on)
 let ui, rec, t, w, ring, beats, pick, pickFor, undo, note, closeAt, stopGps, searching, timer, shown, skyNow, due, looking, buzzer, sounds, tested
 
 function read() { t = now(); w = world(rec, t, ended(t)) }
-function plan() { due = false; const a = setAll(rec, w, t); logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' check ' + a.check) }
-function keep() { if (!save(rec)) logger.log('WAKTU NOT SAVED'); read(); due = true } // the alarms follow once the answer shows: setting twenty takes most of a second
+function plan() { due = false; arrange(rec, w, t, (a) => logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' check ' + a.check + ' touched ' + a.touched)) }
+function keep() { if (!save(rec)) logger.log('WAKTU NOT SAVED'); read(); due = true } // the alarms follow once the answer shows
 
 function quiet() { beats = null; try { buzzer && buzzer.stop() } catch (e) {} try { sounds && sounds.stop() } catch (e) {} }
 function buzz(mode) { if (!buzzer) buzzer = new Vibrator(); buzzer.start({ mode }) }
@@ -54,7 +54,8 @@ function lookAround() {
 }
 function found(fix) {
   const had = rec.place, was = ring && w.v.p, m = moved(rec, placeOf(fix.lat, fix.lon), t)
-  rec = Object.assign({}, m.rec, { hPa: pressure() || rec.hPa || 0 }); keep()
+  rec = Object.assign({}, m.rec, { hPa: pressure() || rec.hPa || 0 })
+  if (m.other) keep(); else { save(rec); read() }
   logger.log('WAKTU place ' + rec.place.name + (m.other ? ' new' : ' same'))
   if (!m.other || !had) return
   const q = was && w.all.find((p) => p.w.key === was.w.key)
@@ -129,7 +130,7 @@ Page({
       const at = abs(t.n, t.min)
       if (!rec.since || at - rec.planned > 600) { rec = Object.assign({}, rec, { since: rec.since || at, planned: at }); save(rec); read() }
       const said = typeof param === 'string' && param.match(/^(prayed|later|up|ten|close):(\w+)$/), g = getApp()._options.globalData
-      if (said && !g.used) { g.used = true; tap(said[1], said[2]) } else { maybeRing(); plan() }
+      if (said && !g.used) { g.used = true; tap(said[1], said[2]) } else { maybeRing(); due = true }
     })
   },
   build() {
@@ -146,7 +147,7 @@ Page({
       ui.line = text(43, 184, 380, 38, 28, WHITE)
       ui.dots = [0, 1, 2, 3, 4].map((i) => img('dot_ahead', 148 + i * 36, 228))
       ui.sub = text(63, 306, 340, 36, 26, WHITE) // before the buttons: text made later lies on top and takes their taps
-      const first = () => tap(ui.acts[0]), more = () => push({ url: 'page/list' })
+      const first = () => tap(ui.acts[0]), more = () => { if (due) plan(); finish(); push({ url: 'page/list' }) }
       ui.main = button(117, 292, 232, 66, '', 31, DARK, WHITE, 0xc9d4e2, first); ui.mainRed = button(117, 292, 232, 66, '', 31, WHITE, RED, 0x9c2410, first)
       ui.second = button(133, 368, 200, 54, '', 27, WHITE, GLASS, 0x1e2b40, () => tap(ui.acts[1]))
       ui.undo = button(147, 368, 172, 54, 'Undo', 27, WHITE, GLASS, 0x1e2b40, takeBack)
@@ -158,5 +159,5 @@ Page({
       onGesture({ callback: (g) => { if (g === GESTURE_UP) { more(); return true } return false } })
     })
   },
-  onDestroy() { if (timer) clearInterval(timer); timer = null; guard(() => { if (due) plan(); quiet(); if (stopGps) stopGps(); offKey(); offGesture() }) },
+  onDestroy() { if (timer) clearInterval(timer); timer = null; guard(() => { if (due) plan(); finish(); quiet(); if (stopGps) stopGps(); offKey(); offGesture() }) },
 })

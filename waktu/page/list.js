@@ -6,7 +6,7 @@ import { load, save } from '../lib/store.js'
 import { world, act, isPrayed, abs } from '../lib/day.js'
 import { NAMES, clock } from '../lib/words.js'
 import { HOME } from '../lib/cities.js'
-import { setAll } from '../lib/alarms.js'
+import { arrange, finish } from '../lib/alarms.js'
 
 const logger = log.getLogger('waktu'), ON = 0x0c6b4f, OFF = 0x22314c, NOW = 0x2d6ea3, DOWN = 0x3d5070
 const guard = (f) => { try { f() } catch (e) { logger.log('WAKTU ERROR ' + e + ' ' + (e && e.stack)) } }
@@ -28,7 +28,7 @@ function paint() {
   ui.foot.setProperty(prop.TEXT, rec.place ? 'Place checked ' + clock(rec.fixed % 1440) : 'No place found yet')
   logger.log('WAKTU list ' + must().map((p, i) => p.w.key + ' ' + clock(p.w.from) + ' ' + w.v.dots[i]).join(' | ') + ' || ' + SET.map(([, label]) => label(rec, t)).join(' | '))
 }
-function keep(what) { const ok = save(rec); read(); const a = setAll(rec, w, t); logger.log('WAKTU did ' + what + (ok ? '' : ' NOT SAVED') + ' alarms ' + a.n + ' refused ' + a.refused); paint() }
+function keep(what) { const ok = save(rec); paint(); logger.log('WAKTU did ' + what + (ok ? '' : ' NOT SAVED')); arrange(rec, w, t, (a) => logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' touched ' + a.touched)) }
 function row(i) { read(); const k = must()[i].w.key, off = isPrayed(w, k); rec = act(rec, w, k, off ? 'unpray' : 'prayed'); keep((off ? 'unprayed ' : 'prayed ') + k) }
 function flip(k) {
   read()
@@ -47,4 +47,5 @@ Page({
       paint()
     })
   },
+  onDestroy() { guard(finish) },
 })
