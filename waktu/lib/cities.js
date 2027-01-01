@@ -11,6 +11,6 @@ export function nearest(lat, lon) { let best = null; for (const [name, a, b] of 
 // A GPS fix becomes a place: {name, lat, lon, high, spare}. The hour offset comes from the watch's own clock.
 export function placeOf(lat, lon) {
   const c = nearest(lat, lon), tuned = c.far <= 25 && PLACES[c.name]
-  return tuned ? { name: c.name, lat: tuned.lat, lon: tuned.lon, high: tuned.high, spare: 0 } : { name: c.far <= 40 ? c.name : c.far <= 150 ? 'near ' + c.name : 'where you are', lat, lon, high: 0, spare: 1 }
+  return tuned ? { name: c.name, lat: tuned.lat, lon: tuned.lon, high: tuned.high, spare: 0 } : { name: c.far <= 40 ? c.name : c.far <= 150 ? 'near ' + c.name : 'your location', lat, lon, high: 0, spare: 1 }
 }
 export const HOME = { name: 'Jakarta', lat: PLACES.Jakarta.lat, lon: PLACES.Jakarta.lon, high: 0, spare: 0 } // until the first fix

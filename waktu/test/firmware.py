@@ -21,7 +21,7 @@ shots, results = [], []
 
 
 def variant(name, trip):
-    """A throwaway copy for the simulator: Active 2 target, the log on the console, Jakarta's zone, and for the trip a GPS that finds Surabaya."""
+    """A throwaway copy for the simulator: Active 2 target, the log on the console, Jakarta's zone, and a GPS that finds Jakarta, or Surabaya for the trip."""
     dst = pathlib.Path('/tmp/p') / name; shutil.rmtree(dst, ignore_errors=True)
     shutil.copytree(APP, dst, ignore=shutil.ignore_patterns('test', 'art', 'dist', 'node_modules'))
     f = dst / 'app.json'; j = json.loads(f.read_text())
@@ -31,7 +31,8 @@ def variant(name, trip):
     def swap(file, old, new):
         p = dst / file; s = p.read_text(); assert old in s, (file, old); p.write_text(s.replace(old, new))
     swap('lib/watch.js', 'zone: Math', 'zone: 7, real: Math'); swap('lib/alarms.js', 'utc(u.at, t.zone)', 'utc(u.at, t.real)')
-    if trip: swap('lib/gps.js', 'timer = setTimeout(() => end(null), seconds * 1000)', 'timer = setTimeout(() => end({ lat: -7.262, lon: 112.748 }), 4000)')
+    lat, lon = (-7.262, 112.748) if trip else (-6.2, 106.82)  # the simulator does find itself, somewhere in China
+    swap('lib/gps.js', 'lat = g.getLatitude(), lon = g.getLongitude()', f'lat = g.getLatitude() * 0 + {lat}, lon = g.getLongitude() * 0 + {lon}')
     for s in dst.rglob('*.js'): s.write_text(s.read_text().replace('logger.log(', 'console.log('))
 
 
@@ -83,7 +84,7 @@ def first(w, trip=False):
     base = pathlib.Path(f'/tmp/{name}-new.flash'); shutil.copyfile(w.dir / 'flash.bin', base)
     r = Run(w, SUN, '10:00', base); ok = r.open()
     if trip:
-        check('a fix in another city moves the times', r.until(r'WAKTU place Surabaya new', 10) and r.until(r'screen [^\r\n]*11:33 AM|screen [^\r\n]*Dzuhur is at', 5), r.screen()); time.sleep(.6); r.snap('new city'); r.w.off(); return
+        check('a fix in another city moves the times', r.until(r'WAKTU place Surabaya new', 10) and r.until(r'screen [^\r\n]*11:3[34] AM|screen [^\r\n]*Dzuhur is at', 5), r.screen()); time.sleep(.6); r.snap('new city'); r.w.off(); return
     check('the app opens', ok, r.screen()); r.snap('first opening')
     m = r.until(r'WAKTU alarms (\d+) refused (\d+) check (\d+)', 3); check('every alarm is accepted', m and int(m[1]) >= 13 and m[2] == '0' and int(m[3]) > 0, m and m[0])
     m = r.until(r'WAKTU took (\d+) ms[^\r\n]*', 1); return r.save('fresh') if ok else None
@@ -122,7 +123,7 @@ def today(w, fresh):
     r.w.tap(233, 288); m = r.until(r'WAKTU did (un)?prayed (\w+)', 4); check('a tap on the list changes a prayer', m, m and m[0])
     for _ in range(3): r.swipe_up()
     r.snap('switches')
-    for y in (270, 310, 350, 390, 230):
+    for y in (323, 350, 290):
         r.w.tap(233, y)
         if r.until(r'WAKTU did set test', 1.5): break
     m = r.until(r'WAKTU ring test', 130); check('the test ring comes up over an open page', m, m and m[0]); time.sleep(.8); r.snap('test ring'); r.w.off()

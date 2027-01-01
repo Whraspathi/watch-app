@@ -24,7 +24,7 @@ function paint() {
     ui.rows[i].setProperty(prop.MORE, { x: px(63), y: px(98 + i * 78), w: px(340), h: px(68), text, normal_color: d === 'done' ? ON : p === w.v.p ? NOW : OFF, press_color: DOWN })
   })
   SET.forEach(([, label, on], i) => ui.set[i].setProperty(prop.MORE, { x: px(63), y: px(550 + i * 78), w: px(340), h: px(68), text: label(rec, t), normal_color: on(rec, t) ? ON : OFF, press_color: DOWN }))
-  ui.title.setProperty(prop.TEXT, 'Today in ' + (rec.place || HOME).name)
+  ui.title.setProperty(prop.TEXT, ((n) => 'Today ' + (/^near /.test(n) ? '' : /^your /.test(n) ? 'at ' : 'in ') + n)((rec.place || HOME).name))
   ui.foot.setProperty(prop.TEXT, rec.place ? 'Place checked ' + clock(rec.fixed % 1440) : 'No place found yet')
   logger.log('WAKTU list ' + must().map((p, i) => p.w.key + ' ' + clock(p.w.from) + ' ' + w.v.dots[i]).join(' | ') + ' || ' + SET.map(([, label]) => label(rec, t)).join(' | '))
 }

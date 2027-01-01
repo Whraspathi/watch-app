@@ -21,11 +21,11 @@ const BEATS = { adhan: [0, 3, 6], again: [0, 3], ending: [0, 2, 4, 6, 8], soft: 
 const DARK = 0x10233f, WHITE = 0xffffff, RED = 0xd8341a, GLASS = 0x33445f, GREEN = 0x0c6b4f
 const pic = (n) => 'img/' + n + '.png', guard = (f) => { try { return f() } catch (e) { logger.log('WAKTU ERROR ' + e + ' ' + (e && e.stack)) } }
 const show = (w, on) => w.setProperty(prop.VISIBLE, on)
-let ui, rec, t, w, ring, beats, pick, pickFor, undo, note, closeAt, stopGps, searching, timer, shown, skyNow, buzzer, sounds, tested
+let ui, rec, t, w, ring, beats, pick, pickFor, undo, note, closeAt, stopGps, searching, timer, shown, skyNow, due, looking, buzzer, sounds, tested
 
 function read() { t = now(); w = world(rec, t, ended(t)) }
-function plan() { const a = setAll(rec, w, t); logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' check ' + a.check) }
-function keep() { if (!save(rec)) logger.log('WAKTU NOT SAVED'); read(); plan() }
+function plan() { due = false; const a = setAll(rec, w, t); logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' check ' + a.check) }
+function keep() { if (!save(rec)) logger.log('WAKTU NOT SAVED'); read(); due = true } // the alarms follow once the answer shows: setting twenty takes most of a second
 
 function quiet() { beats = null; try { buzzer && buzzer.stop() } catch (e) {} try { sounds && sounds.stop() } catch (e) {} }
 function buzz(mode) { if (!buzzer) buzzer = new Vibrator(); buzzer.start({ mode }) }
@@ -112,18 +112,19 @@ function refresh() {
   logger.log('WAKTU screen ' + key)
 }
 function tick() {
-  const at = Date.now()
+  const at = Date.now(), had = due
   if (beats && ring && beats.length && at - ring.at >= beats[0] * 1000) { beats.shift(); buzz(ring.kind === 'soft' || ring.kind === 'soon' ? VIBRATOR_SCENE_NOTIFICATION : VIBRATOR_SCENE_STRONG_REMINDER) }
   if (undo && at > undo.until) { undo = null; shown = '' }
   if (ring && closeAt && at > closeAt) { quiet(); ring = null; if (searching && !rec.trip) closeAt = 0; else if (!searching) { logger.log('WAKTU closes itself'); return home() } }
   if (!ring && closeAt && at > closeAt && !(searching && rec.trip)) { closeAt = 0; if (stopGps) stopGps(); logger.log('WAKTU closes itself'); return home() }
-  refresh()
+  refresh(); if (had) plan()
 }
 
 Page({
   onInit(param) {
+    looking = param === 'look'
     guard(() => {
-      ui = null; ring = beats = pick = undo = note = stopGps = buzzer = sounds = null; closeAt = 0; searching = tested = false; shown = skyNow = ''
+      ui = null; ring = beats = pick = undo = note = stopGps = buzzer = sounds = null; closeAt = 0; due = searching = tested = false; shown = skyNow = ''
       rec = load(); read()
       if (!rec.since) { rec = Object.assign({}, rec, { since: abs(t.n, t.min) }); save(rec); read() }
       const said = typeof param === 'string' && param.match(/^(prayed|later|up|ten|close):(\w+)$/), g = getApp()._options.globalData
@@ -134,7 +135,7 @@ Page({
     guard(() => {
       const img = (n, x, y) => createWidget(widget.IMG, { x: px(x), y: px(y), src: pic(n) })
       const text = (x, y, wide, h, size, color) => createWidget(widget.TEXT, { x: px(x), y: px(y), w: px(wide), h: px(h), text: '', text_size: px(size), color, align_h: align.CENTER_H, align_v: align.CENTER_V, text_style: text_style.NONE })
-      const button = (x, y, wide, h, label, size, color, fill, down, click) => createWidget(widget.BUTTON, { x: px(x), y: px(y), w: px(wide), h: px(h), radius: px(h / 2), text: label, text_size: px(size), color, normal_color: fill, press_color: down, click_func: () => guard(click) })
+      const button = (x, y, wide, h, label, size, color, fill, down, click) => createWidget(widget.BUTTON, { x: px(x), y: px(y), w: px(wide), h: px(h), radius: px(h / 2), text: label, text_size: px(size), color, normal_color: fill, press_color: down, click_func: () => guard(() => { click(); refresh() }) })
       ui = { acts: [] }
       ui.sky = img('sky_isya', 0, 0)
       ui.rest = createWidget(widget.ARC, { x: px(25), y: px(54), w: px(416), h: px(416), start_angle: -180, end_angle: 0, line_width: px(6), color: WHITE })
@@ -150,11 +151,11 @@ Page({
       ui.undo = button(147, 368, 172, 54, 'Undo', 27, WHITE, GLASS, 0x1e2b40, takeBack)
       ui.chips = CHIPS.map(([min, label], i) => { const at = [95 + (i % 2) * 142, 290 + Math.floor(i / 2) * 64, 134, 56], go = () => tap(String(min), pickFor); return { on: button(...at, label, 27, WHITE, GREEN, 0x08402f, go), off: button(...at, label, 27, WHITE, GLASS, 0x1e2b40, go) } })
       ui.today = button(158, 356, 150, 56, 'Today', 27, WHITE, GLASS, 0x1e2b40, more)
-      guard(lookAround); if (ring) bright(Math.max(STAY[ring.kind], searching ? 30 : 0) + 5)
+      guard(lookAround); if (looking && !closeAt) closeAt = Date.now() + 5000; if (ring) bright(Math.max(STAY[ring.kind], searching ? 30 : 0) + 5)
       refresh(); timer = setInterval(() => guard(tick), 400)
       onKey({ callback: () => { if (ring) { guard(quiet); return true } return false } }) // any button stops the buzzing, and the question stays
       onGesture({ callback: (g) => { if (g === GESTURE_UP) { more(); return true } return false } })
     })
   },
-  onDestroy() { if (timer) clearInterval(timer); timer = null; guard(() => { quiet(); if (stopGps) stopGps(); offKey(); offGesture() }) },
+  onDestroy() { if (timer) clearInterval(timer); timer = null; guard(() => { if (due) plan(); quiet(); if (stopGps) stopGps(); offKey(); offGesture() }) },
 })
