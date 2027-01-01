@@ -30,7 +30,7 @@ def variant(name, trip):
     shutil.copytree(dst / 'assets/default', dst / 'assets/default.r')  # where the simulator tool looks
     def swap(file, old, new):
         p = dst / file; s = p.read_text(); assert old in s, (file, old); p.write_text(s.replace(old, new))
-    swap('lib/watch.js', 'zone: Math', 'zone: 7, real: Math'); swap('lib/alarms.js', 'utc(u.at, t.zone)', 'utc(u.at, t.real)')
+    swap('lib/watch.js', 'zone: Math', 'zone: 7, real: Math'); swap('lib/alarms.js', 'utc(at, t.zone)', 'utc(at, t.real)')
     lat, lon = (-7.262, 112.748) if trip else (-6.2, 106.82)  # the simulator does find itself, somewhere in China
     swap('lib/gps.js', 'lat = g.getLatitude(), lon = g.getLongitude()', f'lat = g.getLatitude() * 0 + {lat}, lon = g.getLongitude() * 0 + {lon}')
     for s in dst.rglob('*.js'): s.write_text(s.read_text().replace('logger.log(', 'console.log('))
