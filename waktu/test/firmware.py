@@ -95,8 +95,11 @@ def first(w, trip=False):
 
 def find(r):
     """Scroll to the place button and press it."""
-    r.swipe_up()
-    for y in (233, 280, 190, 330, 150, 380):
+    run = lambda *x: subprocess.run(['xdotool', *x], env=r.w.env, check=True)
+    run('mousemove', '233', '395', 'mousedown', '1')
+    for y in range(385, 129, -10): run('mousemove', '233', str(y)); time.sleep(.03)
+    time.sleep(.6); run('mouseup', '1'); time.sleep(1); r.snap('at the button')  # held still first, so it does not fly on
+    for y in (269, 240, 300):
         r.w.tap(233, y)
         if r.until(r'WAKTU did check location', 1.2): return True
         if 'WAKTU did' in r.new()[r.new().rfind('WAKTU list'):]: break

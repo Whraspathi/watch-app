@@ -21,11 +21,11 @@ const BEATS = { adhan: [0, 3, 6], again: [0, 3], ending: [0, 2, 4, 6, 8], soft: 
 const DARK = 0x10233f, WHITE = 0xffffff, RED = 0xd8341a, GLASS = 0x33445f, GREEN = 0x0c6b4f
 const pic = (n) => 'img/' + n + '.png', guard = (f) => { try { return f() } catch (e) { logger.log('WAKTU ERROR ' + e + ' ' + (e && e.stack)) } }
 const show = (w, on) => w.setProperty(prop.VISIBLE, on)
-let ui, rec, t, w, ring, beats, pick, pickFor, undo, note, closeAt, stopGps, searching, timer, shown, skyNow, due, looking, rev, buzzer, sounds, tested
+let ui, rec, t, w, ring, beats, pick, pickFor, undo, note, closeAt, stopGps, searching, timer, shown, skyNow, due, looking, rev, readOf, readAt, buzzer, sounds, tested
 
 // The list page can change the record while this one waits under it, and says so by a higher rev
 const shared = () => getApp()._options.globalData
-function read() { const r = shared().rev || 0; if (r !== rev) { rev = r; rec = load() } t = now(); w = world(rec, t, ended(t)) }
+function read() { const r = shared().rev || 0; if (r !== rev) { rev = r; rec = load() } t = now(); const m = [t.n, Math.floor(t.min), t.zone].join(); if (rec === readOf && m === readAt) return; readOf = rec; readAt = m; w = world(rec, t, ended(t)) } // a tap during a sum is lost, so sum once a minute
 function plan() { due = 0; arrange(rec, w, t, (a) => logger.log('WAKTU alarms ' + a.n + ' refused ' + a.refused + ' check ' + a.check + ' touched ' + a.touched)) }
 function keep() { if (!save(rec)) logger.log('WAKTU NOT SAVED'); read(); due = Date.now() + 2500 } // the alarms wait until your thumb is likely done
 
@@ -34,7 +34,7 @@ function buzz(mode) { if (!buzzer) buzzer = new Vibrator(); buzzer.start({ mode 
 function startRing(kind, label) {
   ring = { kind, at: Date.now() }; closeAt = Date.now() + STAY[kind] * 1000; shown = ''
   if (kind === 'wake') { buzz(VIBRATOR_SCENE_TIMER); beats = [] } else beats = BEATS[kind].slice()
-  if (kind === 'wake' && rec.set.sound) guard(() => { sounds = new SystemSounds(); if (sounds.getEnabled()) sounds.start(sounds.getSourceType().ALARM, 8) })
+  if (kind === 'wake' && rec.set.sound) try { sounds = new SystemSounds(); if (sounds.getEnabled()) sounds.start(sounds.getSourceType().ALARM, 8) } catch (e) { logger.log('WAKTU no sound here ' + e) }
   logger.log('WAKTU ring ' + label + ' ' + kind + (hushed() ? ' in quiet mode' : ''))
 }
 function maybeRing() {
@@ -130,7 +130,7 @@ Page({
     looking = param === 'look'
     guard(() => {
       ui = null; ring = beats = pick = undo = note = stopGps = buzzer = sounds = null; closeAt = 0; due = 0; searching = tested = false; shown = skyNow = ''
-      rev = shared().rev || 0; rec = load(); read()
+      rev = shared().rev || 0; readOf = null; rec = load(); read()
       const at = abs(t.n, t.min)
       if (!rec.since || at - rec.planned > 600) { rec = Object.assign({}, rec, { since: rec.since || at, planned: at }); save(rec); read() }
       const said = typeof param === 'string' && param.match(/^(prayed|later|up|ten|close):(\w+)$/), g = shared()

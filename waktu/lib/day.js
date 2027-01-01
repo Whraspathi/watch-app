@@ -8,7 +8,15 @@ export const DAY = 1440, AFTER_WORKOUT = -1, TRIP_LOOKS = [0, 20, 40]
 export const dayNumber = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 864e5)
 export const blank = () => ({ place: null, fixed: 0, since: 0, planned: 0, acts: [], rang: 0, trip: null, sleep: null, set: { sound: false, tahajud: false } })
 export const fill = (rec) => Object.assign(blank(), rec, { set: Object.assign({ sound: false, tahajud: false }, rec && rec.set) })
-const at = (rec, n, zone) => { const d = new Date(n * 864e5); return times(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), Object.assign({}, rec.place || HOME, { zone })) }
+// The sums of a day are slow on a watch, and the same few days come back at every tap: keep the last ones
+let kept = {}, count = 0
+function at(rec, n, zone) {
+  const p = rec.place || HOME, key = [n, zone, p.lat, p.lon, p.high, p.spare].join()
+  if (kept[key]) return kept[key]
+  if (++count > 12) { kept = {}; count = 1 }
+  const d = new Date(n * 864e5)
+  return (kept[key] = times(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), Object.assign({}, p, { zone })))
+}
 const friday = (n) => new Date(n * 864e5).getUTCDay() === 5
 export const abs = (n, t) => n * DAY + t // minutes since 1970 on the local clock: one number for day and time
 
